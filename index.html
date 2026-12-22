@@ -150,7 +150,7 @@ async function askBuddyAI(message){
     if(!response.ok) throw new Error(data.error||'AI-forbindelsen er ikke klar endnu.');
     reply(data.reply||'Jeg fik ikke et brugbart svar. Prøv igen.');
   }catch(error){
-    reply('AI-forbindelsen er endnu ikke aktiveret. Når Buddy-serveren er sat op, kan jeg svare intelligent. Dine lokale noter virker stadig.');
+    reply(error instanceof Error ? error.message : 'Ukendt fejl ved AI-forbindelsen. Dine lokale noter virker stadig.');
   }finally{
     sendButton.disabled=false;
     sendButton.textContent='Send';
