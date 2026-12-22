@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "buddy-ai",
+  "name": "jarvis",
   "main": "worker.js",
   "compatibility_date": "2026-12-22",
   "assets": {
