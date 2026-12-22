@@ -1,0 +1,59 @@
+const MODEL = "@cf/qwen/qwen3.8-27b";
+
+const SYSTEM_PROMPT = `Du er Buddy, en personlig dansk AI-assistent. Svar naturligt, venligt, konkret og på dansk, medmindre brugeren beder om et andet sprog.
+Du hjælper med almindelige spørgsmål, planlægning, forklaringer og idéer. Du må ikke påstå, at du har udført handlinger, som du ikke har adgang til.
+Du har ingen adgang til bank, betalingskort, betalinger, e-mail, kalender, Dinero eller andre eksterne konti. Du må aldrig påstå andet.
+Du må ikke bede om adgangskoder, API-nøgler eller følsomme loginoplysninger.
+Hvis brugeren ønsker en handling med økonomiske konsekvenser, afsendelse eller bogføring, forklar at det kræver særskilt integration og brugerens godkendelse.`;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/api/chat") {
+      if (request.method !== "POST") {
+        return Response.json({ error: "Method not allowed" }, { status: 405 });
+      }
+
+      const origin = request.headers.get("Origin");
+      if (origin && origin !== url.origin) {
+        return Response.json({ error: "Forbidden" }, { status: 403 });
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "Ugyldig besked." }, { status: 400 });
+      }
+
+      const message = typeof body.message === "string" ? body.message.trim() : "";
+      const mode = body.mode === "business" ? "firma" : "privat";
+
+      if (!message || message.length > 4000) {
+        return Response.json({ error: "Beskeden skal være mellem 1 og 4.000 tegn." }, { status: 400 });
+      }
+
+      try {
+        const result = await env.AI.run(MODEL, {
+          prompt: `System: ${SYSTEM_PROMPT}\n\nKontekst: Brugeren er i ${mode}-tilstand. I firmatilstand gælder samme begrænsning: Du har ingen adgang til virksomhedens systemer eller kundedata.\n\nBruger: ${message}\n\nBuddy:`,
+          max_tokens: 600,
+          temperature: 0.6
+        });
+
+        const answer = result?.response || result?.output_text || result?.result?.response;
+        if (!answer || typeof answer !== "string") {
+          return Response.json({ error: "AI'en returnerede ikke et svar. Prøv igen." }, { status: 502 });
+        }
+
+        return Response.json({ reply: answer.trim() }, {
+          headers: { "Cache-Control": "no-store" }
+        });
+      } catch (error) {
+        return Response.json({ error: "Buddy kunne ikke få svar fra AI lige nu. Prøv igen senere." }, { status: 503 });
+      }
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};

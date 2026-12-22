@@ -133,7 +133,28 @@ function handle(raw){
  if(lower.includes('firma')||lower.includes('dinero')||mode==='business'){
    reply('Jeg er i firmatilstand. Næste trin er at koble en rigtig AI-hjerne på og derefter bygge tilbud, fakturaoverblik og Dinero-arbejdsgange. Jeg foretager ikke bogføring eller betalinger endnu.');return;
  }
- reply('Jeg har modtaget det. Min AI-forbindelse er ikke koblet på endnu, så jeg kan ikke give et intelligent svar endnu. Du kan skrive “Husk …” for at gemme det som en note.');
+ askBuddyAI(t);
+}
+
+async function askBuddyAI(message){
+  const sendButton=$('#send');
+  sendButton.disabled=true;
+  sendButton.textContent='…';
+  try{
+    const response=await fetch('/api/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({message,mode})
+    });
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.error||'AI-forbindelsen er ikke klar endnu.');
+    reply(data.reply||'Jeg fik ikke et brugbart svar. Prøv igen.');
+  }catch(error){
+    reply('AI-forbindelsen er endnu ikke aktiveret. Når Buddy-serveren er sat op, kan jeg svare intelligent. Dine lokale noter virker stadig.');
+  }finally{
+    sendButton.disabled=false;
+    sendButton.textContent='Send';
+  }
 }
 $('#send').addEventListener('click',()=>handle($('#command').value));
 $('#command').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('#command').value)});
