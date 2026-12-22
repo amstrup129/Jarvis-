@@ -36,7 +36,10 @@ export default {
 
       try {
         const result = await env.AI.run(MODEL, {
-          prompt: `System: ${SYSTEM_PROMPT}\n\nKontekst: Brugeren er i ${mode}-tilstand. I firmatilstand gælder samme begrænsning: Du har ingen adgang til virksomhedens systemer eller kundedata.\n\nBruger: ${message}\n\nBuddy:`,
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT + "\nAktuel tilstand: " + mode + "." },
+            { role: "user", content: message }
+          ],
           max_tokens: 600,
           temperature: 0.6
         });
@@ -49,7 +52,7 @@ export default {
         return Response.json({ reply: answer.trim() }, {
           headers: { "Cache-Control": "no-store" }
         });
-      } catch (error) {
+      } catch {
         return Response.json({ error: "Buddy kunne ikke få svar fra AI lige nu. Prøv igen senere." }, { status: 503 });
       }
     }
