@@ -64,6 +64,7 @@
       <input id="command" placeholder="Skriv til Buddy…" autocomplete="off">
       <button class="action" id="send">Send</button>
       <button class="secondary" id="mic" aria-label="Stemmeinput">🎙️</button>
+      <button class="secondary" id="testVoice" aria-label="Test stemmen">🔊</button>
     </div>
     <p class="hint" id="voiceHint">Tryk på mikrofonen for stemmeinput, hvis Safari understøtter det. Ellers kan du bruge mikrofonen på iPhones tastatur.</p>
   </section>
@@ -92,7 +93,32 @@ function getNotes(){try{return JSON.parse(localStorage.getItem(storageKey)||'[]'
 function saveNotes(n){localStorage.setItem(storageKey,JSON.stringify(n));renderNotes()}
 function addMsg(text,who='jarvis'){const d=document.createElement('div');d.className='msg '+who;d.textContent=(who==='jarvis'?'Buddy: ':'DIG: ')+text;$('#chat').appendChild(d);$('#chat').scrollTop=$('#chat').scrollHeight}
 function renderNotes(){const n=getNotes();$('#notes').innerHTML='';if(!n.length){$('#notes').innerHTML='<div class="hint">Ingen noter gemt endnu.</div>';return}n.slice().reverse().forEach(x=>{const d=document.createElement('div');d.className='note';d.textContent=x.text;const sm=document.createElement('small');sm.textContent=new Date(x.at).toLocaleString('da-DK');d.appendChild(sm);$('#notes').appendChild(d)})}
-function reply(t){addMsg(t)}
+let buddyDanishVoice=null;
+function chooseBuddyVoice(){
+ if(!('speechSynthesis' in window))return;
+ const voices=window.speechSynthesis.getVoices();
+ const danish=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('da'));
+ buddyDanishVoice=danish.find(v=>v.localService)||danish[0]||null;
+}
+if('speechSynthesis' in window){
+ chooseBuddyVoice();
+ window.speechSynthesis.addEventListener('voiceschanged',chooseBuddyVoice);
+}
+function speakBuddy(text){
+ if(!('speechSynthesis' in window))return;
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang='da-DK';
+ utterance.rate=0.98;
+ utterance.pitch=1.02;
+ utterance.volume=1;
+ if(buddyDanishVoice)utterance.voice=buddyDanishVoice;
+ window.speechSynthesis.speak(utterance);
+}
+function reply(t){addMsg(t);speakBuddy(t)}
+$('#testVoice').addEventListener('click',()=>{
+ speakBuddy('Hej, jeg hedder Buddy. Godt at høre fra dig. Hvad skal vi tage fat på?');
+});
 function handle(raw){
  const t=raw.trim();if(!t)return;addMsg(t,'user');$('#command').value='';
  const lower=t.toLowerCase();
@@ -118,7 +144,7 @@ $('#mic').addEventListener('click',()=>{
  if(!SR){$('#voiceHint').textContent='Talegenkendelse er ikke tilgængelig i denne Safari. Tryk på mikrofonen på iPhones tastatur for at diktere.';$('#command').focus();return}
  const r=new SR();r.lang='da-DK';r.interimResults=false;r.onresult=e=>{const val=e.results[0][0].transcript;$('#command').value=val;handle(val)};r.onerror=()=>{$('#voiceHint').textContent='Mikrofonen kunne ikke startes. Kontrollér tilladelser, eller brug diktering på tastaturet.'};r.start();
 });
-$('#export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(getNotes(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='jarvis-noter.json';a.click();URL.revokeObjectURL(a.href)});
+$('#export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(getNotes(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='buddy-noter.json';a.click();URL.revokeObjectURL(a.href)});
 $('#clear').addEventListener('click',()=>{if(confirm('Vil du slette alle noter på denne enhed?')){localStorage.removeItem(storageKey);renderNotes();reply('Noterne er slettet fra denne browser.')}});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 renderNotes();
