@@ -46,7 +46,8 @@ export default {
             { role: "system", content: SYSTEM_PROMPT + "\nAktuel tilstand: " + mode + "." },
             { role: "user", content: message }
           ],
-          max_tokens: 600,
+          max_completion_tokens: 1200,
+          reasoning_effort: "low",
           temperature: 0.6
         });
 
@@ -57,7 +58,9 @@ export default {
           result?.result?.response ??
           result?.output_text ??
           result?.choices?.[0]?.message?.content ??
+          result?.choices?.[0]?.text ??
           result?.result?.choices?.[0]?.message?.content ??
+          result?.result?.choices?.[0]?.text ??
           result?.content;
 
         let answer = "";
