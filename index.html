@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050b16">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="JARVIS">
+  <meta name="apple-mobile-web-app-title" content="Buddy">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <title>Buddy</title>
@@ -58,12 +58,13 @@
   <section class="panel">
     <h2 id="modeTitle">Privat assistent</h2>
     <div id="chat" aria-live="polite">
-      <div class="msg jarvis">JARVIS: Hej! Jeg er din første version. Jeg kan gemme lokale noter og hjælpe med simple kommandoer. Min rigtige AI-forbindelse kobler vi på som næste trin.</div>
+      <div class="msg jarvis">Buddy: Hej! Jeg er din første version. Jeg kan gemme lokale noter og hjælpe med simple kommandoer. Min rigtige AI-forbindelse kobler vi på som næste trin.</div>
     </div>
     <div class="compose">
-      <input id="command" placeholder="Skriv til JARVIS…" autocomplete="off">
+      <input id="command" placeholder="Skriv til Buddy…" autocomplete="off">
       <button class="action" id="send">Send</button>
       <button class="secondary" id="mic" aria-label="Stemmeinput">🎙️</button>
+      <button class="secondary" id="testVoice" aria-label="Test stemmen">🔊</button>
     </div>
     <p class="hint" id="voiceHint">Tryk på mikrofonen for stemmeinput, hvis Safari understøtter det. Ellers kan du bruge mikrofonen på iPhones tastatur.</p>
   </section>
@@ -82,17 +83,42 @@
     <div class="row" style="margin-top:10px"><button class="secondary" id="export">Eksportér noter</button><button class="secondary" id="clear">Slet alle noter</button></div>
     <p class="hint">Noterne gemmes i denne browsers lokale lager. De synkroniseres ikke til andre enheder endnu.</p>
   </section>
-  <footer>JARVIS • Første iPhone-version • Lokal prototype</footer>
+  <footer>Buddy • Første iPhone-version • Lokal prototype</footer>
 </div>
 <script>
 const $=s=>document.querySelector(s);
 let mode='private';
-const storageKey='jarvis_notes_v1';
+const storageKey='buddy_notes_v1';
 function getNotes(){try{return JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{return []}}
 function saveNotes(n){localStorage.setItem(storageKey,JSON.stringify(n));renderNotes()}
-function addMsg(text,who='jarvis'){const d=document.createElement('div');d.className='msg '+who;d.textContent=(who==='jarvis'?'JARVIS: ':'DIG: ')+text;$('#chat').appendChild(d);$('#chat').scrollTop=$('#chat').scrollHeight}
+function addMsg(text,who='jarvis'){const d=document.createElement('div');d.className='msg '+who;d.textContent=(who==='jarvis'?'Buddy: ':'DIG: ')+text;$('#chat').appendChild(d);$('#chat').scrollTop=$('#chat').scrollHeight}
 function renderNotes(){const n=getNotes();$('#notes').innerHTML='';if(!n.length){$('#notes').innerHTML='<div class="hint">Ingen noter gemt endnu.</div>';return}n.slice().reverse().forEach(x=>{const d=document.createElement('div');d.className='note';d.textContent=x.text;const sm=document.createElement('small');sm.textContent=new Date(x.at).toLocaleString('da-DK');d.appendChild(sm);$('#notes').appendChild(d)})}
-function reply(t){addMsg(t)}
+let buddyDanishVoice=null;
+function chooseBuddyVoice(){
+ if(!('speechSynthesis' in window))return;
+ const voices=window.speechSynthesis.getVoices();
+ const danish=voices.filter(v=>v.lang&&v.lang.toLowerCase().startsWith('da'));
+ buddyDanishVoice=danish.find(v=>v.localService)||danish[0]||null;
+}
+if('speechSynthesis' in window){
+ chooseBuddyVoice();
+ window.speechSynthesis.addEventListener('voiceschanged',chooseBuddyVoice);
+}
+function speakBuddy(text){
+ if(!('speechSynthesis' in window))return;
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ utterance.lang='da-DK';
+ utterance.rate=0.98;
+ utterance.pitch=1.02;
+ utterance.volume=1;
+ if(buddyDanishVoice)utterance.voice=buddyDanishVoice;
+ window.speechSynthesis.speak(utterance);
+}
+function reply(t){addMsg(t);speakBuddy(t)}
+$('#testVoice').addEventListener('click',()=>{
+ speakBuddy('Hej, jeg hedder Buddy. Godt at høre fra dig. Hvad skal vi tage fat på?');
+});
 function handle(raw){
  const t=raw.trim();if(!t)return;addMsg(t,'user');$('#command').value='';
  const lower=t.toLowerCase();
@@ -111,267 +137,17 @@ function handle(raw){
 }
 $('#send').addEventListener('click',()=>handle($('#command').value));
 $('#command').addEventListener('keydown',e=>{if(e.key==='Enter')handle($('#command').value)});
-document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeTitle').textContent=mode==='private'?'Privat assistent':'MNFugeservice I/S';reply(mode==='private'?'Privat tilstand er valgt.':'Firmatilstand for MNFugeservice er valgt.');}));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#modeTitle').textContent=mode==='private'?'Privat assistent':'MN Fugeservice I/S';reply(mode==='private'?'Privat tilstand er valgt.':'Firmatilstand for MNFugeservice er valgt.');}));
 document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.cmd==='Vis mine noter')handle('Vis mine noter');else handle(b.dataset.cmd)}));
 $('#mic').addEventListener('click',()=>{
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){$('#voiceHint').textContent='Talegenkendelse er ikke tilgængelig i denne Safari. Tryk på mikrofonen på iPhones tastatur for at diktere.';$('#command').focus();return}
  const r=new SR();r.lang='da-DK';r.interimResults=false;r.onresult=e=>{const val=e.results[0][0].transcript;$('#command').value=val;handle(val)};r.onerror=()=>{$('#voiceHint').textContent='Mikrofonen kunne ikke startes. Kontrollér tilladelser, eller brug diktering på tastaturet.'};r.start();
 });
-$('#export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(getNotes(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='jarvis-noter.json';a.click();URL.revokeObjectURL(a.href)});
+$('#export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(getNotes(),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='buddy-noter.json';a.click();URL.revokeObjectURL(a.href)});
 $('#clear').addEventListener('click',()=>{if(confirm('Vil du slette alle noter på denne enhed?')){localStorage.removeItem(storageKey);renderNotes();reply('Noterne er slettet fra denne browser.')}});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 renderNotes();
 </script>
-<style>
-
-#jarvis {
-
-  background: #050b16;
-
-  color: #00d9ff;
-
-  font-family: Arial, sans-serif;
-
-  text-align: center;
-
-  padding: 25px 15px;
-
-  border: 1px solid #087caa;
-
-  border-radius: 18px;
-
-}
-
-#jarvis h2 {
-
-  letter-spacing: 5px;
-
-  text-shadow: 0 0 15px #00d9ff;
-
-}
-
-#reactor {
-
-  width: 145px;
-
-  height: 145px;
-
-  margin: 30px auto;
-
-  border: 5px solid #00d9ff;
-
-  border-radius: 50%;
-
-  box-shadow: 0 0 25px #00d9ff,
-
-              inset 0 0 25px #00d9ff;
-
-  display: flex;
-
-  align-items: center;
-
-  justify-content: center;
-
-  font-size: 35px;
-
-  animation: pulse 2s infinite;
-
-}
-
-@keyframes pulse {
-
-  50% { box-shadow: 0 0 45px #00d9ff,
-
-                       inset 0 0 35px #00d9ff; }
-
-}
-
-#jarvis button {
-
-  background: #062b43;
-
-  color: #00d9ff;
-
-  border: 1px solid #00d9ff;
-
-  border-radius: 10px;
-
-  padding: 14px 20px;
-
-  margin: 7px;
-
-  font-size: 16px;
-
-}
-
-#jarvis button:active { background: #087caa; }
-
-#jarvisStatus { color: #fff; margin: 20px 0; }
-
-</style>
-
-<div id="jarvis">
-
-  <h2>J.A.R.V.I.S.</h2>
-
-  <p>PERSONAL ASSISTANT SYSTEM</p>
-
-  <div id="reactor">J</div>
-
-  <p id="jarvisStatus">SYSTEM ONLINE</p>
-
-  <button onclick="jarvisListen()">🎙 AKTIVER JARVIS</button>
-
-  <button onclick="jarvisSpeak('Goddag. Jeg er klar til at hjælpe.')">
-
-    🔊 TEST STEMME
-
-  </button>
-
-  <p id="jarvisResponse">Awaiting command...</p>
-
-</div>
-
-<script>
-
-function jarvisSpeak(text) {
-
-  document.getElementById("jarvisResponse").textContent = text;
-
-  if ("speechSynthesis" in window) {
-
-    speechSynthesis.cancel();
-
-    let speech = new SpeechSynthesisUtterance(text);
-
-    speech.lang = "da-DK";
-
-    speechSynthesis.speak(speech);
-
-  }
-
-}
-
-function jarvisListen() {
-
-  const SpeechRecognition =
-
-    window.SpeechRecognition ||
-
-    window.webkitSpeechRecognition;
-
-  if (!SpeechRecognition) {
-
-    jarvisSpeak("Stemmestyring understøttes ikke her endnu.");
-
-    return;
-
-  }
-
-  const recognition = new SpeechRecognition();
-
-  recognition.lang = "da-DK";
-
-  recognition.onstart = () => {
-
-    document.getElementById("jarvisStatus").textContent =
-
-      "LISTENING...";
-
-  };
-
-  recognition.onresult = (event) => {
-
-    const command =
-
-      event.results[0][0].transcript.toLowerCase();
-
-    if (command.includes("hej")) {
-
-      jarvisSpeak("Goddag. JARVIS er klar.");
-
-    } else if (command.includes("tid")) {
-
-      jarvisSpeak("Klokken er " +
-
-        new Date().toLocaleTimeString("da-DK", {
-
-          hour: "2-digit",
-
-          minute: "2-digit"
-
-        }));
-
-    } else {
-
-      jarvisSpeak("Jeg har modtaget din besked: " + command);
-
-    }
-
-  };
-
-  recognition.onerror = () => {
-
-    document.getElementById("jarvisStatus").textContent =
-
-      "MICROPHONE ERROR";
-
-  };
-
-  recognition.onend = () => {
-
-    document.getElementById("jarvisStatus").textContent =
-
-      "SYSTEM ONLINE";
-
-  };
-
-  recognition.start();
-
-}
-
-</script>
-  <script>
-
-const buddyVoice = window.speechSynthesis;
-
-function buddySpeak(text) {
-
-  buddyVoice.cancel();
-
-  const message = new SpeechSynthesisUtterance(text);
-
-  message.lang = "da-DK";
-
-  message.pitch = 0.75;
-
-  message.rate = 0.9;
-
-  message.volume = 1;
-
-  const voices = buddyVoice.getVoices();
-
-  const danishVoice = voices.find(v => v.name.includes("Magnus")) 
-
-  || voices.find(v => v.lang.startsWith("da"));
-
-  if (danishVoice) {
-
-    message.voice = danishVoice;
-
-  }
-
-  buddyVoice.speak(message);
-
-}
-
-function testBuddyVoice() {
-
-  buddySpeak("Goddag. Jeg er Buddy. Alle systemer er online. Hvad kan jeg hjælpe dig med?");
-
-}
-
-</script>
-e/body>
+</body>
 </html>
