@@ -10,6 +10,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/status") {
+      return Response.json({ service: "Buddy", version: "status-check-1", aiBinding: Boolean(env.AI) }, {
+        headers: { "Cache-Control": "no-store" }
+      });
+    }
+
     if (url.pathname === "/api/chat") {
       if (request.method !== "POST") {
         return Response.json({ error: "Method not allowed" }, { status: 405 });
