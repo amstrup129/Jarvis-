@@ -52,8 +52,10 @@ export default {
         return Response.json({ reply: answer.trim() }, {
           headers: { "Cache-Control": "no-store" }
         });
-      } catch {
-        return Response.json({ error: "Buddy kunne ikke få svar fra AI lige nu. Prøv igen senere." }, { status: 503 });
+      } catch (error) {
+        console.error("Workers AI request failed:", error);
+        const detail = error instanceof Error ? error.message : String(error);
+        return Response.json({ error: "AI-fejl: " + detail }, { status: 503 });
       }
     }
 
