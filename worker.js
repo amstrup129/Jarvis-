@@ -50,9 +50,31 @@ export default {
           temperature: 0.6
         });
 
-        const answer = result?.response || result?.output_text || result?.result?.response;
-        if (!answer || typeof answer !== "string") {
-          return Response.json({ error: "AI'en returnerede ikke et svar. Prøv igen." }, { status: 502 });
+        // Workers AI models may return either a plain response string or a
+        // structured chat-completion object depending on the runtime/model.
+        const candidate =
+          result?.response ??
+          result?.result?.response ??
+          result?.output_text ??
+          result?.choices?.[0]?.message?.content ??
+          result?.result?.choices?.[0]?.message?.content ??
+          result?.content;
+
+        let answer = "";
+        if (typeof candidate === "string") {
+          answer = candidate;
+        } else if (Array.isArray(candidate)) {
+          answer = candidate.map(part => typeof part === "string" ? part : part?.text || "").join("");
+        } else if (candidate && typeof candidate === "object") {
+          answer = candidate.text || candidate.content || "";
+        }
+
+        if (!answer.trim()) {
+          const shape = result && typeof result === "object"
+            ? Object.keys(result).join(", ")
+            : typeof result;
+          console.error("Workers AI returned an unexpected response shape:", shape);
+          return Response.json({ error: "AI'en svarede, men svaret havde et ukendt format (" + (shape || "tomt svar") + ")." }, { status: 502 });
         }
 
         return Response.json({ reply: answer.trim() }, {
