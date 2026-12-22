@@ -1,4 +1,4 @@
-const CACHE_NAME = 'buddy-shell-v1';
+const CACHE_NAME = 'buddy-shell-v2';
 const BASE = new URL('./', self.location).pathname;
 const FILES = [BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icon.svg'];
 
@@ -9,14 +9,32 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('buddy-shell-') && key !== CACHE_NAME).map(key => caches.delete(key))))
   );
   self.clients.claim();
 });
 
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Always let API calls reach the live Worker; never cache them.
+  if (url.pathname.startsWith(BASE + 'api/')) return;
+
+  // HTML must be fresh when online, with the cache only as an offline fallback.
+  const isHtml = request.mode === 'navigate' || url.pathname === BASE || url.pathname.endsWith('.html');
+  if (isHtml) {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+      }
+      return response;
+    }).catch(() => caches.match(request).then(cached => cached || caches.match(BASE))));
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok) {
@@ -24,6 +42,6 @@ self.addEventListener('fetch', event => {
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       }
       return response;
-    }).catch(() => caches.match(BASE)))
+    }))
   );
 });
