@@ -1,4 +1,4 @@
-const CACHE_NAME = 'buddy-shell-v2';
+const CACHE_NAME = 'buddy-shell-v3';
 const BASE = new URL('./', self.location).pathname;
 const FILES = [BASE, BASE + 'index.html', BASE + 'manifest.webmanifest', BASE + 'icon.svg'];
 
