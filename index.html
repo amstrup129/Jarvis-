@@ -146,9 +146,12 @@ async function askBuddyAI(message){
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({message,mode})
     });
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(data.error||'AI-forbindelsen er ikke klar endnu.');
-    reply(data.reply||'Jeg fik ikke et brugbart svar. Prøv igen.');
+    const raw=await response.text();
+    let data={};
+    try{data=raw?JSON.parse(raw):{}}catch{}
+    if(!response.ok) throw new Error(data.error||('Serverfejl HTTP '+response.status+': '+(raw.slice(0,240)||'Intet svar fra serveren')));
+    if(typeof data.reply!=='string'||!data.reply.trim()) throw new Error('Serveren svarede, men sendte ikke et svar tilbage. HTTP '+response.status+'.');
+    reply(data.reply);
   }catch(error){
     reply(error instanceof Error ? error.message : 'Ukendt fejl ved AI-forbindelsen. Dine lokale noter virker stadig.');
   }finally{
