@@ -89,9 +89,24 @@
 const $=s=>document.querySelector(s);
 let mode='private';
 const storageKey='buddy_notes_v1';
+const chatStorageKey='buddy_chat_history_v1';
+let conversationHistory=[];
+try{conversationHistory=JSON.parse(localStorage.getItem(chatStorageKey)||'[]');if(!Array.isArray(conversationHistory))conversationHistory=[];}catch{conversationHistory=[];}
+function saveChatHistory(){try{localStorage.setItem(chatStorageKey,JSON.stringify(conversationHistory.slice(-60)));}catch{}}
+function renderChatHistory(){
+  const chat=$('#chat');chat.innerHTML='';
+  if(!conversationHistory.length){const welcome=document.createElement('div');welcome.className='msg jarvis';welcome.textContent='Buddy: Hej! Jeg er klar og kan huske vores seneste samtaler på denne iPhone.';chat.appendChild(welcome);return;}
+  conversationHistory.slice(-30).forEach(item=>{const d=document.createElement('div');d.className='msg '+(item.role==='user'?'user':'jarvis');d.textContent=(item.role==='user'?'DIG: ':'Buddy: ')+item.content;chat.appendChild(d);});
+  chat.scrollTop=chat.scrollHeight;
+}
 function getNotes(){try{return JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{return []}}
 function saveNotes(n){localStorage.setItem(storageKey,JSON.stringify(n));renderNotes()}
-function addMsg(text,who='jarvis'){const d=document.createElement('div');d.className='msg '+who;d.textContent=(who==='jarvis'?'Buddy: ':'DIG: ')+text;$('#chat').appendChild(d);$('#chat').scrollTop=$('#chat').scrollHeight}
+function addMsg(text,who='jarvis'){
+  const role=who==='user'?'user':'assistant';
+  conversationHistory.push({role,content:text});
+  conversationHistory=conversationHistory.slice(-60);saveChatHistory();
+  const d=document.createElement('div');d.className='msg '+who;d.textContent=(who==='jarvis'?'Buddy: ':'DIG: ')+text;$('#chat').appendChild(d);$('#chat').scrollTop=$('#chat').scrollHeight;
+}
 function renderNotes(){const n=getNotes();$('#notes').innerHTML='';if(!n.length){$('#notes').innerHTML='<div class="hint">Ingen noter gemt endnu.</div>';return}n.slice().reverse().forEach(x=>{const d=document.createElement('div');d.className='note';d.textContent=x.text;const sm=document.createElement('small');sm.textContent=new Date(x.at).toLocaleString('da-DK');d.appendChild(sm);$('#notes').appendChild(d)})}
 let buddyDanishVoice=null;
 function chooseBuddyVoice(){
@@ -144,7 +159,7 @@ async function askBuddyAI(message){
     const response=await fetch('https://jarvis.amstrup129.workers.dev/api/chat',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({message,mode})
+      body:JSON.stringify({message,mode,history:conversationHistory.slice(0,-1).slice(-16)})
     });
     const raw=await response.text();
     let data={};
@@ -172,6 +187,7 @@ $('#export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(g
 $('#clear').addEventListener('click',()=>{if(confirm('Vil du slette alle noter på denne enhed?')){localStorage.removeItem(storageKey);renderNotes();reply('Noterne er slettet fra denne browser.')}});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 renderNotes();
+renderChatHistory();
 </script>
 </body>
 </html>
